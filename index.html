@@ -141,7 +141,7 @@ fetch("geo.json").then(r=>r.json()).then(topo=>{
 
 function usOn(){return visited.has(usKey)||places.some(p=>p.kind==="s"&&visited.has(p.key))}
 function paint(){
-  for(const p of places){const on=p.us?usOn():visited.has(p.key);if(p.el)for(const el of p.el)el.classList.toggle("v",on)}
+  for(const p of places){if(p.us)continue;const on=visited.has(p.key);if(p.el)for(const el of p.el)el.classList.toggle("v",on)}
   const cs=places.filter(p=>p.kind==="c"&&!p.terr),ts=places.filter(p=>p.kind==="c"&&p.terr);
   const isOn=p=>p.us?usOn():visited.has(p.key);
   const nc=cs.filter(isOn).length,nt=ts.filter(isOn).length,ns=places.filter(p=>p.kind==="s"&&!p.dc&&visited.has(p.key)).length;
