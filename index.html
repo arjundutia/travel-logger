@@ -36,6 +36,7 @@ svg:active{cursor:grabbing}
 .c.v,.s.v,.dot.v{fill:var(--hit)}
 .s{display:none}.s.act{display:inline;fill:var(--hit);stroke:light-dark(#ffffffcc,#0d1b22cc)}.s.act.v{fill:var(--st)}
 .city:not(.act){display:none}
+.dot{display:none}#map.near .dot,.dot.v{display:inline}
 .dot{fill:var(--land);stroke:var(--mute);stroke-width:.8;vector-effect:non-scaling-stroke;cursor:pointer}
 @media(hover:hover){.c:hover,.s:hover,.dot:hover{fill:light-dark(#cbbfa6,#46605f)}.c.v:hover,.s.act:hover,.dot.v:hover{fill:var(--hit2)}.s.act.v:hover{fill:light-dark(#0b5a66,#62c9d6)}}
 .tools{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
@@ -93,7 +94,7 @@ svg:active{cursor:grabbing}
   <div class="tools"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button></div>
   <div id="label"></div>
 </div>
-<p class="hint"><span class="key"><i class="kc"></i>Country</span><span class="key"><i class="ks"></i>US state</span><span class="key"><i class="kt"></i>Metro area</span><br>Tap a country to mark it visited. Visiting the US opens up its states, and a visited country (or US state) shows its metro areas (like the Bay Area or DFW) as white dots, bigger for bigger metros. Pinch or scroll to zoom; tiny countries show as dots. If you see no metros, check the Metros button on the map is on. To clear the US, use the list below.</p>
+<p class="hint"><span class="key"><i class="kc"></i>Country</span><span class="key"><i class="ks"></i>US state</span><span class="key"><i class="kt"></i>Metro area</span><br>Tap a country to mark it visited. Visiting the US opens up its states, and a visited country (or US state) shows its metro areas (like the Bay Area or DFW) as white dots, bigger for bigger metros. Pinch or scroll to zoom; tiny countries show up as dots once you zoom in. If you see no metros, check the Metros button on the map is on. To clear the US, use the list below.</p>
 <section class="panel">
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tabC" aria-selected="true" type="button">Countries</button>
@@ -150,7 +151,7 @@ Promise.all([fetch("geo.json").then(r=>r.json()),fetch("region-list.json").then(
   g.selectAll(".c,.s,.dot,.city").on("click",(e,p)=>{e.stopPropagation();toggle(p.key)})
    .on("pointerenter",(e,p)=>{$("label").textContent=p.full||p.name;$("label").classList.add("on")})
    .on("pointerleave",()=>$("label").classList.remove("on"));
-  const zoom=d3.zoom().scaleExtent([1,60]).translateExtent([[0,0],[960,500]]).on("zoom",e=>{g.attr("transform",e.transform);k0=e.transform.k;g.selectAll(".dot").attr("r",3.2/Math.sqrt(k0));sizeCities()});
+  const zoom=d3.zoom().scaleExtent([1,60]).translateExtent([[0,0],[960,500]]).on("zoom",e=>{g.attr("transform",e.transform);k0=e.transform.k;g.selectAll(".dot").attr("r",3.2/Math.sqrt(k0));svg.classed("near",k0>=4);sizeCities()});
   sizeCities();
   svg.call(zoom).on("dblclick.zoom",null);
   $("zin").onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,2);
