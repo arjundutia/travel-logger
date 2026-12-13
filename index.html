@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Travel log</title>
-<meta name="claude:search" content="A personal travel map: a world map of countries that drills down: tap a country to mark it visited, then pick US states inside a visited United States, then major cities inside visited countries or states. Visited countries fill in coral, states in teal and cities as dark dots, running counts of countries, states and cities sit above the map, and a searchable list below makes small countries easy to find. Like a scratch-off travel map or a been-there tracker.">
+<meta name="claude:search" content="A personal travel map: a world map of countries that drills down: tap a country to mark it visited, then pick US states inside a visited United States, then metro areas inside visited countries or states. Visited countries fill in coral, states in teal and metro areas as dark dots, running counts of countries, states and metro areas sit above the map, and a searchable list below makes small countries easy to find. Like a scratch-off travel map or a been-there tracker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -83,22 +83,22 @@ svg:active{cursor:grabbing}
   <div class="stats">
     <div class="stat"><b id="nC">0</b><span id="tC">countries</span><div class="bar"><i id="bC"></i></div></div>
     <div class="stat"><b id="nS">0</b><span id="tS">of 50 US states</span><div class="bar"><i id="bS"></i></div></div>
-    <div class="stat"><b id="nT">0</b><span id="tT">major cities</span><div class="bar"><i id="bT"></i></div></div>
+    <div class="stat"><b id="nT">0</b><span id="tT">metro areas</span><div class="bar"><i id="bT"></i></div></div>
   </div>
   <div id="status">Loading the map…</div>
 </header>
 <div class="mapbox">
   <svg id="map" viewBox="0 0 960 500" preserveAspectRatio="xMidYMid meet" aria-label="World map. Tap a country or US state to mark it visited."><g id="g"></g></svg>
-  <div class="jump"><button id="jWorld" type="button">World</button><button id="jUS" type="button">US states</button><button id="jCity" type="button" aria-pressed="true">Cities</button></div>
+  <div class="jump"><button id="jWorld" type="button">World</button><button id="jUS" type="button">US states</button><button id="jCity" type="button" aria-pressed="true">Metros</button></div>
   <div class="tools"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button></div>
   <div id="label"></div>
 </div>
-<p class="hint"><span class="key"><i class="kc"></i>Country</span><span class="key"><i class="ks"></i>US state</span><span class="key"><i class="kt"></i>City</span><br>Tap a country to mark it visited. Visiting the US opens up its states, and a visited country (or US state) shows its major cities as white dots to tap. Pinch or scroll to zoom; tiny countries show as dots. If you see no cities, check the Cities button on the map is on. To clear the US, use the list below.</p>
+<p class="hint"><span class="key"><i class="kc"></i>Country</span><span class="key"><i class="ks"></i>US state</span><span class="key"><i class="kt"></i>Metro area</span><br>Tap a country to mark it visited. Visiting the US opens up its states, and a visited country (or US state) shows its metro areas (every urban area of 300,000+ people) as white dots, bigger for bigger metros. Pinch or scroll to zoom; tiny countries show as dots. If you see no metros, check the Metros button on the map is on. To clear the US, use the list below.</p>
 <section class="panel">
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tabC" aria-selected="true" type="button">Countries</button>
     <button class="tab" role="tab" id="tabS" aria-selected="false" type="button">US states</button>
-    <button class="tab" role="tab" id="tabT" aria-selected="false" type="button">Cities</button>
+    <button class="tab" role="tab" id="tabT" aria-selected="false" type="button">Metro areas</button>
   </div>
   <div class="find">
     <input type="search" id="q" placeholder="Search countries" autocomplete="off" aria-label="Search">
@@ -127,15 +127,16 @@ $("undo").onclick=()=>{if(last){const k=last;last=null;toggle(k,true)}$("toast")
 
 let k0=1;
 const active=p=>p.kind==="c"?true:p.kind==="s"?visited.has(usKey):p.parent.startsWith("s-")?visited.has(usKey)&&visited.has(p.parent):visited.has(p.parent);
-Promise.all([fetch("geo.json").then(r=>r.json()),fetch("city-list.json").then(r=>r.json())]).then(([topo,CT])=>{
+Promise.all([fetch("geo.json").then(r=>r.json()),fetch("metro-list.json").then(r=>r.json())]).then(([topo,MD])=>{
   const C=topojson.feature(topo,topo.objects.countries).features,S=topojson.feature(topo,topo.objects.states).features;
   const proj=d3.geoNaturalEarth1().fitExtent([[6,6],[954,494]],{type:"FeatureCollection",features:C});
   const path=d3.geoPath(proj);
   C.forEach(f=>{const raw=f.properties.name;const p={key:"c-"+(f.id?f.id:slug(raw)),name:NAMES[raw]||raw,kind:"c",terr:TERR.has(raw),f};if(raw==="United States of America"){usKey=p.key;p.us=true}places.push(p)});
   S.forEach(f=>places.push({key:"s-"+f.id,name:f.properties.name,kind:"s",dc:f.id==="11",f}));
   places.forEach(p=>byKey.set(p.key,p));
-  let RN=null;try{RN=new Intl.DisplayNames(["en"],{type:"region"})}catch(e){}
-  CT.forEach(([id,name,cc,adm,lon,lat,pop,cap,parent])=>{if(parent==null)return;parent=String(parent);const par=byKey.get(parent);const where=cc==="US"?String(adm):((RN&&RN.of(String(cc)))||(par&&par.name)||String(cc));const p={key:"ct-"+id,name:String(name),where,full:name+", "+where,kind:"ct",pop:+pop,cap:!!cap,parent,xy:proj([+lon,+lat])};places.push(p);byKey.set(p.key,p)});
+  MIG=MD.fromCity||{};
+  (MD.metros||[]).forEach(([id,name,lon,lat,pop,parent])=>{parent=String(parent);const par=byKey.get(parent);if(!par)return;const where=par.name;const p={key:"m-"+id,name:String(name),where,full:name+", "+where,kind:"ct",pop:+pop*1000,parent,xy:proj([+lon,+lat])};places.push(p);byKey.set(p.key,p)});
+  migrate();
   const cs=places.filter(p=>p.kind==="c"),ss=places.filter(p=>p.kind==="s");
   g.selectAll("path.c").data(cs).join("path").attr("class",p=>"c"+(p.us?" us":"")).attr("d",p=>path(p.f)).each(function(p){p.el=[this]});
   g.selectAll("path.s").data(ss).join("path").attr("class","s").attr("d",p=>path(p.f)).each(function(p){p.el=[this]});
@@ -161,7 +162,14 @@ Promise.all([fetch("geo.json").then(r=>r.json()),fetch("city-list.json").then(r=
   if(!ready)status("Connecting to your saved visits…");
 }).catch(()=>status("The map could not load. Reload the page to try again.","bad"));
 
-let shownTab=null;
+let shownTab=null,MIG=null,migrated=false;
+async function migrate(){
+  if(migrated||!MIG||!ready||!canStore())return;migrated=true;
+  const old=[...visited].filter(k=>k.startsWith("ct-")&&MIG[k.slice(3)]);if(!old.length)return;
+  for(const k of old){const nk="m-"+MIG[k.slice(3)],p=byKey.get(nk);
+    try{if(p&&!visited.has(nk)){visited.add(nk);await store(nk,true,p)}visited.delete(k);await store(k,false)}catch(e){}}
+  paint();toast("Moved your marked cities to their metro areas.");
+}
 function paint(){
   for(const p of places){if(!p.el)continue;const a=active(p),v=a&&visited.has(p.key)&&!p.us;for(const el of p.el){el.classList.toggle("act",a);el.classList.toggle("v",v)}}
   const cs=places.filter(p=>p.kind==="c"&&!p.terr),ts=places.filter(p=>p.kind==="c"&&p.terr);
@@ -170,7 +178,7 @@ function paint(){
   const ctA=places.filter(p=>p.kind==="ct"&&active(p)),nct=ctA.filter(p=>visited.has(p.key)).length;
   $("nC").textContent=nc;$("tC").textContent=`of ${cs.length} countries`+(nt?` · ${nt} territor${nt>1?"ies":"y"}`:"");
   $("nS").textContent=ns;$("tS").textContent=usOn?"of 50 US states":"US states · visit the US first";
-  $("nT").textContent=nct;$("tT").textContent=ctA.length?`of ${ctA.length} cities where you've been`:"cities · visit a country first";
+  $("nT").textContent=nct;$("tT").textContent=ctA.length?`of ${ctA.length} metro areas where you've been`:"metro areas · visit a country first";
   $("bC").style.width=(nc/cs.length*100)+"%";$("bS").style.width=(ns/50*100)+"%";$("bT").style.width=(ctA.length?nct/ctA.length*100:0)+"%";
   if(places.length)sizeCities(true);
   const sig=tab+"|"+(tab==="c"?"":tab==="s"?usOn:ctA.length);
@@ -180,7 +188,7 @@ function paint(){
 
 let lod=-1;
 function sizeCities(force){
-  d3.selectAll(".city .pt").attr("r",3.4/Math.pow(k0,.75));d3.selectAll(".city .ht").attr("r",11/k0);
+  d3.selectAll(".city .pt").attr("r",p=>(2.6+2.2*Math.min(1,Math.sqrt(p.pop/2e7)))/Math.pow(k0,.75));d3.selectAll(".city .ht").attr("r",11/k0);
 }
 function renderList(){
   const usOn=visited.has(usKey);
@@ -189,7 +197,7 @@ function renderList(){
   const rows=places.filter(p=>p.kind===tab&&active(p)&&(!q||(p.full||p.name).toLowerCase().includes(q))&&(!only||visited.has(p.key))).sort((a,b)=>tab==="ct"?(a.where.localeCompare(b.where)||a.name.localeCompare(b.name)):a.name.localeCompare(b.name));
   const ul=$("list");ul.textContent="";
   if(!rows.length){const li=document.createElement("li");li.className="empty";
-    li.textContent=tab==="s"&&!usOn?"Mark the United States as visited first, then pick the states you've been to.":tab==="ct"&&!q&&!only?"Mark a country as visited first (or a state, for the US), then its major cities show up here and on the map.":only?"Nothing marked visited here yet.":"No matches.";
+    li.textContent=tab==="s"&&!usOn?"Mark the United States as visited first, then pick the states you've been to.":tab==="ct"&&!q&&!only?"Mark a country as visited first (or a state, for the US), then its metro areas show up here and on the map.":only?"Nothing marked visited here yet.":"No matches.";
     ul.append(li);return}
   for(const p of rows){const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.dataset.k=p.key;b.setAttribute("aria-pressed",visited.has(p.key));b.className=p.kind;
     const i=document.createElement("i"),s=document.createElement("span");s.textContent=p.name;b.append(i,s);
@@ -198,7 +206,7 @@ function renderList(){
     b.onclick=()=>toggle(p.key);li.append(b);ul.append(li)}
 }
 $("q").oninput=renderList;$("only").onchange=renderList;
-for(const [id,t,ph] of [["tabC","c","Search countries"],["tabS","s","Search US states"],["tabT","ct","Search cities"]])$(id).onclick=()=>{tab=t;$("tabC").setAttribute("aria-selected",t==="c");$("tabS").setAttribute("aria-selected",t==="s");$("tabT").setAttribute("aria-selected",t==="ct");$("q").placeholder=ph;renderList()};
+for(const [id,t,ph] of [["tabC","c","Search countries"],["tabS","s","Search US states"],["tabT","ct","Search metro areas"]])$(id).onclick=()=>{tab=t;$("tabC").setAttribute("aria-selected",t==="c");$("tabS").setAttribute("aria-selected",t==="s");$("tabT").setAttribute("aria-selected",t==="ct");$("q").placeholder=ph;renderList()};
 function hiddenNote(p,on){
   if(on||!(p.kind==="c"||p.kind==="s"))return "";
   const kids=places.filter(x=>x!==p&&visited.has(x.key)&&(p.us?(x.kind==="s"||(x.kind==="ct"&&x.parent.startsWith("s-"))):x.parent===p.key)).length;
@@ -207,6 +215,8 @@ function hiddenNote(p,on){
 
 const KEY="travel-log-visited";
 try{for(const k of JSON.parse(localStorage.getItem(KEY)||"[]"))visited.add(k);ready=true;status("Saved in this browser","ok")}catch(e){ready=true;status("This browser can't save, so visits last until you close the page.","bad")}
+const canStore=()=>true;
+async function store(){save()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify([...visited]))}catch(e){status("This browser can't save right now.","bad")}}
 function toggle(key,isUndo){
   const p=byKey.get(key);if(!p)return;
