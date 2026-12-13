@@ -1,6 +1,6 @@
 # Travel logger
 
-A world map that drills down. Tap a country to mark it visited (coral). Once the United States is visited, its states become tappable (teal). Once a state is visited, its counties become tappable (purple). Once a country, or a US state, is visited, its metro areas appear as dots to tap. Tap again to clear anything. Counts of visited countries, states and metro areas sit above the map, and a searchable list below makes small countries easy to find.
+A world map that drills down. Tap a country to mark it visited (coral). Once the United States is visited, its states become tappable (teal). Once a state is visited, its counties become tappable (purple). Once a country, or a US state, is visited, its metro areas appear as dots to tap. Tap again to clear anything. Counts of visited countries and states sit above the map, and a searchable list below makes small countries easy to find.
 
 Visits are saved in your browser (localStorage), so they stay on the device and browser you used.
 

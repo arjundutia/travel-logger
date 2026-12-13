@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Travel log</title>
-<meta name="claude:search" content="A personal travel map: a world map of countries that drills down: tap a country to mark it visited, then pick US states inside a visited United States and counties inside visited states, then metro areas inside visited countries or states. Visited countries fill in coral, states in teal and metro areas as dark dots, running counts of countries, states and metro areas sit above the map, and a searchable list below makes small countries easy to find. Like a scratch-off travel map or a been-there tracker.">
+<meta name="claude:search" content="A personal travel map: a world map of countries that drills down: tap a country to mark it visited, then pick US states inside a visited United States and counties inside visited states, then metro areas inside visited countries or states. Visited countries fill in coral, states in teal and metro areas as dark dots, running counts of countries and states sit above the map, and a searchable list below makes small countries easy to find. Like a scratch-off travel map or a been-there tracker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -87,7 +87,6 @@ svg:active{cursor:grabbing}
   <div class="stats">
     <div class="stat"><b id="nC">0</b><span id="tC">countries</span><div class="bar"><i id="bC"></i></div></div>
     <div class="stat"><b id="nS">0</b><span id="tS">of 50 US states</span><div class="bar"><i id="bS"></i></div></div>
-    <div class="stat"><b id="nT">0</b><span id="tT">metro areas</span><div class="bar"><i id="bT"></i></div></div>
   </div>
   <div id="status">Loading the map…</div>
 </header>
@@ -200,8 +199,7 @@ function paint(){
   $("nC").textContent=nc;$("tC").textContent=`of ${cs.length} countries`+(nt?` · ${nt} territor${nt>1?"ies":"y"}`:"");
   $("nS").textContent=ns;const nk=places.filter(p=>p.kind==="k"&&active(p)&&visited.has(p.key)).length;
   $("tS").textContent=usOn?"of 50 US states"+(nk?` · ${nk} count${nk>1?"ies":"y"}`:""):"US states · visit the US first";
-  $("nT").textContent=nct;$("tT").textContent=ctA.length?`of ${ctA.length} metro areas where you've been`:"metro areas · visit a country first";
-  $("bC").style.width=(nc/cs.length*100)+"%";$("bS").style.width=(ns/50*100)+"%";$("bT").style.width=(ctA.length?nct/ctA.length*100:0)+"%";
+  $("bC").style.width=(nc/cs.length*100)+"%";$("bS").style.width=(ns/50*100)+"%";
   if(places.length)sizeCities(true);
   const sig=tab+"|"+(tab==="c"?"":tab==="s"?usOn:tab==="k"?places.filter(p=>p.kind==="k"&&active(p)).length:ctA.length);
   if(sig!==shownTab)renderList();
