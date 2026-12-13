@@ -137,7 +137,8 @@ Promise.all([fetch("geo-v3.json").then(r=>r.json()),fetch("metros-v2.json").then
   const C=topojson.feature(topo,topo.objects.countries).features.map(fixArea),S=topojson.feature(topo,topo.objects.states).features.map(fixArea);
   const proj=d3.geoNaturalEarth1().fitExtent([[6,6],[954,494]],{type:"FeatureCollection",features:C});
   const path=d3.geoPath(proj);
-  C.forEach(f=>{const raw=f.properties.name;const p={key:"c-"+(f.id?f.id:slug(raw)),name:NAMES[raw]||raw,kind:"c",terr:TERR.has(raw),f};if(raw==="United States of America"){usKey=p.key;p.us=true}places.push(p)});
+  const usedK=new Set();
+  C.forEach(f=>{const raw=f.properties.name;let key="c-"+(f.id?f.id:slug(raw));if(usedK.has(key))key="c-"+slug(raw);usedK.add(key);const p={key,name:NAMES[raw]||raw,kind:"c",terr:TERR.has(raw),f};if(raw==="United States of America"){usKey=p.key;p.us=true}places.push(p)});
   S.forEach(f=>places.push({key:"s-"+f.id,name:f.properties.name,kind:"s",dc:f.id==="11",f}));
   places.forEach(p=>byKey.set(p.key,p));
   MIG={ct:MD.fromCity||{},m:MD.fromMetro||{}};
