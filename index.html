@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Travel log</title>
+<meta name="claude:search" content="A personal travel map: a world map of countries with US states drawn in, where tapping a place marks it visited and tapping again clears it. Visited places fill in coral, running counts of countries and states sit above the map, and a searchable list below makes small countries easy to find. Like a scratch-off travel map or a been-there tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1b22);--ink:light-dark(#12232b,#e9f1f3);--mute:light-dark(#5b6d74,#9db1b8);
+--sea:light-dark(#cfe5ee,#12303c);--land:light-dark(#e6e1d6,#2b3d40);--edge:light-dark(#ffffff,#0d1b22);
+--hit:#ef5a3c;--hit2:light-dark(#d9452a,#ff7a5c);--line:light-dark(#e3e8ea,#20343c);--card:light-dark(#f4f7f8,#132830)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--hit);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding:18px 0 12px;display:flex;flex-wrap:wrap;align-items:end;gap:12px 28px}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;font-weight:800;margin:0;letter-spacing:-.02em;flex:1 1 220px}
+.stats{display:flex;gap:22px;flex-wrap:wrap}
+.stat b{display:block;font-size:clamp(30px,5.5vw,44px);line-height:1;font-weight:800;color:var(--hit2);font-variant-numeric:tabular-nums}
+.stat span{font-size:14px;color:var(--mute)}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px;width:150px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--hit);width:0;transition:width .4s}
+#status{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px;width:100%}
+#status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute)}
+#status.ok::before{background:#2fa36b}#status.bad::before{background:var(--hit)}
+.mapbox{position:relative;background:var(--sea);border-radius:16px;overflow:hidden;touch-action:none}
+svg{display:block;width:100%;height:clamp(300px,58vh,640px);cursor:grab}
+svg:active{cursor:grabbing}
+.c,.s{fill:var(--land);stroke:var(--edge);stroke-width:.6;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .15s}
+.s{stroke-width:.8}
+.c.v,.s.v,.dot.v{fill:var(--hit)}
+.c.us{pointer-events:none}
+.dot{fill:var(--land);stroke:var(--mute);stroke-width:.8;vector-effect:non-scaling-stroke;cursor:pointer}
+@media(hover:hover){.c:hover,.s:hover,.dot:hover{fill:light-dark(#cbbfa6,#46605f)}.c.v:hover,.s.v:hover,.dot.v:hover{fill:var(--hit2)}}
+.tools{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.tools button,.jump button{width:44px;height:44px;border-radius:12px;border:0;background:var(--bg);box-shadow:0 1px 4px #0003;font-size:22px;font-weight:600;cursor:pointer}
+.jump{position:absolute;left:10px;top:10px;display:flex;gap:6px}
+.jump button{width:auto;padding:0 14px;font-size:14px}
+#label{position:absolute;left:10px;bottom:10px;background:var(--bg);padding:6px 12px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 1px 4px #0003;pointer-events:none;opacity:0;transition:opacity .15s}
+#label.on{opacity:1}
+.hint{font-size:13px;color:var(--mute);margin:8px 2px 0}
+.panel{margin:22px 0 40px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tab{height:44px;padding:0 18px;border-radius:22px;border:1.5px solid var(--line);background:none;cursor:pointer;font-weight:600}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.find{display:flex;gap:10px;margin:14px 0 10px;flex-wrap:wrap}
+.find input[type=search]{flex:1 1 220px;height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+.only{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;min-height:44px}
+.only input{width:20px;height:20px;accent-color:var(--hit)}
+#list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:6px}
+#list button{width:100%;min-height:46px;display:flex;align-items:center;gap:10px;text-align:left;padding:8px 12px;border-radius:12px;border:0;background:var(--card);cursor:pointer}
+#list button i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--mute);display:grid;place-items:center}
+#list button[aria-pressed=true] i{background:var(--hit);border-color:var(--hit)}
+#list button[aria-pressed=true] i::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+#list small{color:var(--mute);margin-left:auto;font-size:13px}
+.empty{color:var(--mute);padding:12px 2px}
+#toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translate(-50%,140%);background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 20px #0004;transition:transform .2s;max-width:calc(100% - 24px);z-index:5}
+#toast.on{transform:translate(-50%,0)}
+#toast button{background:none;border:0;color:var(--hit);font-weight:800;height:40px;padding:0 12px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Where I've been</h1>
+  <div class="stats">
+    <div class="stat"><b id="nC">0</b><span id="tC">countries</span><div class="bar"><i id="bC"></i></div></div>
+    <div class="stat"><b id="nS">0</b><span>of 50 US states</span><div class="bar"><i id="bS"></i></div></div>
+  </div>
+  <div id="status">Loading the map…</div>
+</header>
+<div class="mapbox">
+  <svg id="map" viewBox="0 0 960 500" preserveAspectRatio="xMidYMid meet" aria-label="World map. Tap a country or US state to mark it visited."><g id="g"></g></svg>
+  <div class="jump"><button id="jWorld" type="button">World</button><button id="jUS" type="button">US states</button></div>
+  <div class="tools"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button></div>
+  <div id="label"></div>
+</div>
+<p class="hint">Tap a place to mark it visited, tap again to clear it. Pinch or scroll to zoom; tiny countries show as dots.</p>
+<section class="panel">
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tabC" aria-selected="true" type="button">Countries</button>
+    <button class="tab" role="tab" id="tabS" aria-selected="false" type="button">US states</button>
+  </div>
+  <div class="find">
+    <input type="search" id="q" placeholder="Search countries" autocomplete="off" aria-label="Search">
+    <label class="only"><input type="checkbox" id="only"> Visited only</label>
+  </div>
+  <ul id="list"></ul>
+</section>
+</div>
+<div id="toast" role="status"><span id="tmsg"></span><button id="undo" type="button">Undo</button></div>
+
+<script src="d3.min.js"></script>
+<script src="topojson-client.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const NAMES={"Bosnia and Herz.":"Bosnia and Herzegovina","Central African Rep.":"Central African Republic","Dem. Rep. Congo":"DR Congo","Dominican Rep.":"Dominican Republic","Eq. Guinea":"Equatorial Guinea","S. Sudan":"South Sudan","Solomon Is.":"Solomon Islands","Marshall Is.":"Marshall Islands","N. Mariana Is.":"Northern Mariana Islands","U.S. Virgin Is.":"US Virgin Islands","S. Geo. and the Is.":"South Georgia","Br. Indian Ocean Ter.":"British Indian Ocean Territory","Pitcairn Is.":"Pitcairn Islands","Falkland Is.":"Falkland Islands","Cayman Is.":"Cayman Islands","British Virgin Is.":"British Virgin Islands","Turks and Caicos Is.":"Turks and Caicos","Cook Is.":"Cook Islands","W. Sahara":"Western Sahara","St. Pierre and Miquelon":"Saint Pierre and Miquelon","Wallis and Futuna Is.":"Wallis and Futuna","St-Martin":"Saint Martin","St-Barthélemy":"Saint Barthélemy","Fr. Polynesia":"French Polynesia","Fr. S. Antarctic Lands":"French Southern Lands","Faeroe Is.":"Faroe Islands","N. Cyprus":"Northern Cyprus","Indian Ocean Ter.":"Australian Indian Ocean Territories","Heard I. and McDonald Is.":"Heard and McDonald Islands","Ashmore and Cartier Is.":"Ashmore and Cartier Islands","Antigua and Barb.":"Antigua and Barbuda","St. Vin. and Gren.":"Saint Vincent and the Grenadines","St. Kitts and Nevis":"Saint Kitts and Nevis","United States of America":"United States","Macedonia":"North Macedonia","eSwatini":"Eswatini","São Tomé and Principe":"São Tomé and Príncipe"};
+const TERR=new Set(["N. Mariana Is.","U.S. Virgin Is.","Guam","American Samoa","Puerto Rico","S. Geo. and the Is.","Br. Indian Ocean Ter.","Saint Helena","Pitcairn Is.","Anguilla","Falkland Is.","Cayman Is.","Bermuda","British Virgin Is.","Turks and Caicos Is.","Montserrat","Jersey","Guernsey","Isle of Man","Niue","Cook Is.","Aruba","Curaçao","W. Sahara","St. Pierre and Miquelon","Wallis and Futuna Is.","St-Martin","St-Barthélemy","Fr. Polynesia","New Caledonia","Fr. S. Antarctic Lands","Åland","Greenland","Faeroe Is.","Macao","Hong Kong","Indian Ocean Ter.","Heard I. and McDonald Is.","Norfolk Island","Ashmore and Cartier Is.","Sint Maarten","Somaliland","N. Cyprus"]);
+const slug=s=>s.normalize("NFD").replace(/[^\w]+/g,"-").toLowerCase();
+const visited=new Set();let places=[],byKey=new Map(),usKey=null,ready=false,col=null,tab="c",last=null;
+const svg=d3.select("#map"),g=d3.select("#g");
+
+const status=(t,cls)=>{const s=$("status");s.textContent=t;s.className=cls||""};
+
+function toast(msg,undo){$("tmsg").textContent=msg;last=undo;$("undo").hidden=!undo;$("toast").classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").classList.remove("on"),4000)}
+$("undo").onclick=()=>{if(last){const k=last;last=null;toggle(k,true)}$("toast").classList.remove("on")};
+
+let k0=1;
+fetch("geo.json").then(r=>r.json()).then(topo=>{
+  const C=topojson.feature(topo,topo.objects.countries).features,S=topojson.feature(topo,topo.objects.states).features;
+  const proj=d3.geoNaturalEarth1().fitExtent([[6,6],[954,494]],{type:"FeatureCollection",features:C});
+  const path=d3.geoPath(proj);
+  C.forEach(f=>{const raw=f.properties.name;const p={key:"c-"+(f.id?f.id:slug(raw)),name:NAMES[raw]||raw,kind:"c",terr:TERR.has(raw),f};if(raw==="United States of America"){usKey=p.key;p.us=true}places.push(p)});
+  S.forEach(f=>places.push({key:"s-"+f.id,name:f.properties.name,kind:"s",dc:f.id==="11",f}));
+  places.forEach(p=>byKey.set(p.key,p));
+  const cs=places.filter(p=>p.kind==="c"),ss=places.filter(p=>p.kind==="s");
+  g.selectAll("path.c").data(cs).join("path").attr("class",p=>"c"+(p.us?" us":"")).attr("d",p=>path(p.f)).each(function(p){p.el=[this]});
+  g.selectAll("path.s").data(ss).join("path").attr("class","s").attr("d",p=>path(p.f)).each(function(p){p.el=[this]});
+  const tiny=cs.filter(p=>path.area(p.f)<4);
+  g.selectAll("circle.dot").data(tiny).join("circle").attr("class","dot").attr("r",3.2).attr("cx",p=>path.centroid(p.f)[0]).attr("cy",p=>path.centroid(p.f)[1]).each(function(p){p.el.push(this)});
+  g.selectAll(".c:not(.us),.s,.dot").on("click",(e,p)=>{e.stopPropagation();toggle(p.key)})
+   .on("pointerenter",(e,p)=>{$("label").textContent=p.name;$("label").classList.add("on")})
+   .on("pointerleave",()=>$("label").classList.remove("on"));
+  const zoom=d3.zoom().scaleExtent([1,60]).translateExtent([[0,0],[960,500]]).on("zoom",e=>{g.attr("transform",e.transform);k0=e.transform.k;g.selectAll(".dot").attr("r",3.2/Math.sqrt(k0))});
+  svg.call(zoom).on("dblclick.zoom",null);
+  $("zin").onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,2);
+  $("zout").onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,.5);
+  $("jWorld").onclick=()=>svg.transition().duration(500).call(zoom.transform,d3.zoomIdentity);
+  const [[x0,y0],[x1,y1]]=path.bounds({type:"FeatureCollection",features:ss.filter(p=>!["02","15"].includes(p.f.id)).map(p=>p.f)});
+  $("jUS").onclick=()=>{const k=Math.min(960/(x1-x0),500/(y1-y0))*.9;svg.transition().duration(500).call(zoom.transform,d3.zoomIdentity.translate(480,250).scale(k).translate(-(x0+x1)/2,-(y0+y1)/2))};
+  paint();renderList();
+  
+}).catch(()=>status("The map could not load. Reload the page to try again.","bad"));
+
+function usOn(){return visited.has(usKey)||places.some(p=>p.kind==="s"&&visited.has(p.key))}
+function paint(){
+  for(const p of places){const on=p.us?usOn():visited.has(p.key);if(p.el)for(const el of p.el)el.classList.toggle("v",on)}
+  const cs=places.filter(p=>p.kind==="c"&&!p.terr),ts=places.filter(p=>p.kind==="c"&&p.terr);
+  const isOn=p=>p.us?usOn():visited.has(p.key);
+  const nc=cs.filter(isOn).length,nt=ts.filter(isOn).length,ns=places.filter(p=>p.kind==="s"&&!p.dc&&visited.has(p.key)).length;
+  $("nC").textContent=nc;$("tC").textContent=`of ${cs.length} countries`+(nt?` · ${nt} territor${nt>1?"ies":"y"}`:"");
+  $("nS").textContent=ns;$("bC").style.width=(nc/cs.length*100)+"%";$("bS").style.width=(ns/50*100)+"%";
+  for(const b of $("list").querySelectorAll("button")){const p=byKey.get(b.dataset.k);b.setAttribute("aria-pressed",isOn(p))}
+}
+
+function renderList(){
+  const q=$("q").value.trim().toLowerCase(),only=$("only").checked;
+  const isOn=p=>p.us?usOn():visited.has(p.key);
+  const rows=places.filter(p=>p.kind===tab&&(!q||p.name.toLowerCase().includes(q))&&(!only||isOn(p))).sort((a,b)=>a.name.localeCompare(b.name));
+  const ul=$("list");ul.textContent="";
+  if(!rows.length){const li=document.createElement("li");li.className="empty";li.textContent=only?"Nothing marked visited here yet.":"No matches.";ul.append(li);return}
+  for(const p of rows){const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.dataset.k=p.key;b.setAttribute("aria-pressed",isOn(p));
+    const i=document.createElement("i"),s=document.createElement("span");s.textContent=p.name;b.append(i,s);
+    if(p.terr||p.dc){const sm=document.createElement("small");sm.textContent=p.dc?"district":"territory";b.append(sm)}
+    b.onclick=()=>toggle(p.key);li.append(b);ul.append(li)}
+}
+$("q").oninput=renderList;$("only").onchange=renderList;
+for(const [id,t,ph] of [["tabC","c","Search countries"],["tabS","s","Search US states"]])$(id).onclick=()=>{tab=t;$("tabC").setAttribute("aria-selected",t==="c");$("tabS").setAttribute("aria-selected",t==="s");$("q").placeholder=ph;renderList()};
+
+const KEY="travel-log-visited";
+try{for(const k of JSON.parse(localStorage.getItem(KEY)||"[]"))visited.add(k);ready=true;status("Saved in this browser","ok")}catch(e){ready=true;status("This browser can't save, so visits last until you close the page.","bad")}
+function save(){try{localStorage.setItem(KEY,JSON.stringify([...visited]))}catch(e){status("This browser can't save right now.","bad")}}
+function toggle(key,isUndo){
+  const p=byKey.get(key);if(!p)return;
+  if(p.us&&!visited.has(key)&&usOn()){toast("United States is already counted from your states.");return}
+  const on=!visited.has(key);on?visited.add(key):visited.delete(key);paint();save();
+  if(!isUndo)toast((on?"Visited: ":"Cleared: ")+p.name,key);
+}
+addEventListener("storage",e=>{if(e.key!==KEY)return;visited.clear();try{for(const k of JSON.parse(e.newValue||"[]"))visited.add(k)}catch(_){}if(places.length){paint();if($("only").checked)renderList()}});
+}
+</script>
+</body>
+</html>
