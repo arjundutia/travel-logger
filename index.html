@@ -93,7 +93,7 @@ svg:active{cursor:grabbing}
   <div class="tools"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button></div>
   <div id="label"></div>
 </div>
-<p class="hint"><span class="key"><i class="kc"></i>Country</span><span class="key"><i class="ks"></i>US state</span><span class="key"><i class="kt"></i>City</span><br>Tap a country to mark it visited. Visiting the US opens up its states, and a visited country (or US state) shows its major cities as white dots to tap. Pinch or scroll to zoom; tiny countries show as dots. To clear the US, use the list below.</p>
+<p class="hint"><span class="key"><i class="kc"></i>Country</span><span class="key"><i class="ks"></i>US state</span><span class="key"><i class="kt"></i>City</span><br>Tap a country to mark it visited. Visiting the US opens up its states, and a visited country (or US state) shows its major cities as white dots to tap. Pinch or scroll to zoom; tiny countries show as dots. If you see no cities, check the Cities button on the map is on. To clear the US, use the list below.</p>
 <section class="panel">
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tabC" aria-selected="true" type="button">Countries</button>
@@ -127,7 +127,7 @@ $("undo").onclick=()=>{if(last){const k=last;last=null;toggle(k,true)}$("toast")
 
 let k0=1;
 const active=p=>p.kind==="c"?true:p.kind==="s"?visited.has(usKey):p.parent.startsWith("s-")?visited.has(usKey)&&visited.has(p.parent):visited.has(p.parent);
-Promise.all([fetch("geo.json").then(r=>r.json()),fetch("cities.json").then(r=>r.json())]).then(([topo,CT])=>{
+Promise.all([fetch("geo.json").then(r=>r.json()),fetch("city-list.json").then(r=>r.json())]).then(([topo,CT])=>{
   const C=topojson.feature(topo,topo.objects.countries).features,S=topojson.feature(topo,topo.objects.states).features;
   const proj=d3.geoNaturalEarth1().fitExtent([[6,6],[954,494]],{type:"FeatureCollection",features:C});
   const path=d3.geoPath(proj);
@@ -135,17 +135,17 @@ Promise.all([fetch("geo.json").then(r=>r.json()),fetch("cities.json").then(r=>r.
   S.forEach(f=>places.push({key:"s-"+f.id,name:f.properties.name,kind:"s",dc:f.id==="11",f}));
   places.forEach(p=>byKey.set(p.key,p));
   let RN=null;try{RN=new Intl.DisplayNames(["en"],{type:"region"})}catch(e){}
-  CT.forEach(([id,name,cc,adm,lon,lat,pop,cap,parent])=>{parent=String(parent);const par=byKey.get(parent);const where=cc==="US"?String(adm):((RN&&RN.of(String(cc)))||(par&&par.name)||String(cc));const p={key:"ct-"+id,name:String(name),where,full:name+", "+where,kind:"ct",pop:+pop,cap:!!cap,parent,xy:proj([+lon,+lat])};places.push(p);byKey.set(p.key,p)});
+  CT.forEach(([id,name,cc,adm,lon,lat,pop,cap,parent])=>{if(parent==null)return;parent=String(parent);const par=byKey.get(parent);const where=cc==="US"?String(adm):((RN&&RN.of(String(cc)))||(par&&par.name)||String(cc));const p={key:"ct-"+id,name:String(name),where,full:name+", "+where,kind:"ct",pop:+pop,cap:!!cap,parent,xy:proj([+lon,+lat])};places.push(p);byKey.set(p.key,p)});
   const cs=places.filter(p=>p.kind==="c"),ss=places.filter(p=>p.kind==="s");
   g.selectAll("path.c").data(cs).join("path").attr("class",p=>"c"+(p.us?" us":"")).attr("d",p=>path(p.f)).each(function(p){p.el=[this]});
   g.selectAll("path.s").data(ss).join("path").attr("class","s").attr("d",p=>path(p.f)).each(function(p){p.el=[this]});
   const tiny=cs.filter(p=>path.area(p.f)<4);
   g.selectAll("circle.dot").data(tiny).join("circle").attr("class","dot").attr("r",3.2).attr("cx",p=>path.centroid(p.f)[0]).attr("cy",p=>path.centroid(p.f)[1]).each(function(p){p.el.push(this)});
-  const cg=g.append("g").attr("id","cities").classed("hide",(()=>{try{return localStorage.getItem("travel-log-cities")==="off"}catch(e){return false}})());
+  const cg=g.append("g").attr("id","cities").classed("hide",(()=>{try{return localStorage.getItem("travel-log-show-cities")==="off"}catch(e){return false}})());
   const cts=places.filter(p=>p.kind==="ct").sort((a,b)=>a.pop-b.pop);
   cg.selectAll("g.city").data(cts).join("g").attr("class","city").attr("transform",p=>`translate(${p.xy[0]},${p.xy[1]})`).each(function(p){p.el=[this];d3.select(this).append("circle").attr("class","ht");d3.select(this).append("circle").attr("class","pt")});
   $("jCity").setAttribute("aria-pressed",!cg.classed("hide"));
-  $("jCity").onclick=()=>{const off=!cg.classed("hide");cg.classed("hide",off);$("jCity").setAttribute("aria-pressed",!off);try{localStorage.setItem("travel-log-cities",off?"off":"on")}catch(e){}};
+  $("jCity").onclick=()=>{const off=!cg.classed("hide");cg.classed("hide",off);$("jCity").setAttribute("aria-pressed",!off);try{localStorage.setItem("travel-log-show-cities",off?"off":"on")}catch(e){}};
   g.selectAll(".c,.s,.dot,.city").on("click",(e,p)=>{e.stopPropagation();toggle(p.key)})
    .on("pointerenter",(e,p)=>{$("label").textContent=p.full||p.name;$("label").classList.add("on")})
    .on("pointerleave",()=>$("label").classList.remove("on"));
@@ -180,10 +180,7 @@ function paint(){
 
 let lod=-1;
 function sizeCities(force){
-  const lv=k0<2.5?0:k0<6?1:2;
   d3.selectAll(".city .pt").attr("r",3.4/Math.pow(k0,.75));d3.selectAll(".city .ht").attr("r",11/k0);
-  if(lv===lod&&!force)return;lod=lv;
-  d3.selectAll(".city").classed("off",p=>!visited.has(p.key)&&!(lv===2||(lv===1&&p.pop>=1000000)||p.pop>=2000000||p.cap));
 }
 function renderList(){
   const usOn=visited.has(usKey);
