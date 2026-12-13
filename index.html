@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Travel log</title>
-<meta name="claude:search" content="A personal travel map: a world map of countries with US states drawn in, where tapping a place marks it visited and tapping again clears it. Visited places fill in coral, running counts of countries and states sit above the map, and a searchable list below makes small countries easy to find. Like a scratch-off travel map or a been-there tracker.">
+<meta name="claude:search" content="A personal travel map: a world map of countries with US states drawn in and dots for major cities, where tapping a place marks it visited and tapping again clears it. Visited places fill in coral, running counts of countries, states and cities sit above the map, and a searchable list below makes small countries easy to find. Like a scratch-off travel map or a been-there tracker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -41,6 +41,12 @@ svg:active{cursor:grabbing}
 .tools button,.jump button{width:44px;height:44px;border-radius:12px;border:0;background:var(--bg);box-shadow:0 1px 4px #0003;font-size:22px;font-weight:600;cursor:pointer}
 .jump{position:absolute;left:10px;top:10px;display:flex;gap:6px}
 .jump button{width:auto;padding:0 14px;font-size:14px}
+#jCity[aria-pressed=false]{opacity:.6}
+.city .pt{fill:var(--bg);stroke:var(--ink);stroke-width:1.4;vector-effect:non-scaling-stroke;pointer-events:none}
+.city .ht{fill:transparent;cursor:pointer}
+.city.v .pt{fill:var(--ink);stroke:var(--bg)}
+.city.off,#cities.hide{display:none}
+@media(hover:hover){.city:hover .pt{stroke:var(--hit);stroke-width:2.2}}
 #label{position:absolute;left:10px;bottom:10px;background:var(--bg);padding:6px 12px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 1px 4px #0003;pointer-events:none;opacity:0;transition:opacity .15s}
 #label.on{opacity:1}
 .hint{font-size:13px;color:var(--mute);margin:8px 2px 0}
@@ -72,20 +78,22 @@ svg:active{cursor:grabbing}
   <div class="stats">
     <div class="stat"><b id="nC">0</b><span id="tC">countries</span><div class="bar"><i id="bC"></i></div></div>
     <div class="stat"><b id="nS">0</b><span>of 50 US states</span><div class="bar"><i id="bS"></i></div></div>
+    <div class="stat"><b id="nT">0</b><span id="tT">major cities</span><div class="bar"><i id="bT"></i></div></div>
   </div>
   <div id="status">Loading the map…</div>
 </header>
 <div class="mapbox">
   <svg id="map" viewBox="0 0 960 500" preserveAspectRatio="xMidYMid meet" aria-label="World map. Tap a country or US state to mark it visited."><g id="g"></g></svg>
-  <div class="jump"><button id="jWorld" type="button">World</button><button id="jUS" type="button">US states</button></div>
+  <div class="jump"><button id="jWorld" type="button">World</button><button id="jUS" type="button">US states</button><button id="jCity" type="button" aria-pressed="true">Cities</button></div>
   <div class="tools"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button></div>
   <div id="label"></div>
 </div>
-<p class="hint">Tap a place to mark it visited, tap again to clear it. Pinch or scroll to zoom; tiny countries show as dots.</p>
+<p class="hint">Tap a place to mark it visited, tap again to clear it. Pinch or scroll to zoom; tiny countries show as dots. White dots are major cities, filled dark once visited; zoom in to see more of them.</p>
 <section class="panel">
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tabC" aria-selected="true" type="button">Countries</button>
     <button class="tab" role="tab" id="tabS" aria-selected="false" type="button">US states</button>
+    <button class="tab" role="tab" id="tabT" aria-selected="false" type="button">Cities</button>
   </div>
   <div class="find">
     <input type="search" id="q" placeholder="Search countries" autocomplete="off" aria-label="Search">
@@ -113,22 +121,30 @@ function toast(msg,undo){$("tmsg").textContent=msg;last=undo;$("undo").hidden=!u
 $("undo").onclick=()=>{if(last){const k=last;last=null;toggle(k,true)}$("toast").classList.remove("on")};
 
 let k0=1;
-fetch("geo.json").then(r=>r.json()).then(topo=>{
+Promise.all([fetch("geo.json").then(r=>r.json()),fetch("cities.json").then(r=>r.json())]).then(([topo,CT])=>{
   const C=topojson.feature(topo,topo.objects.countries).features,S=topojson.feature(topo,topo.objects.states).features;
   const proj=d3.geoNaturalEarth1().fitExtent([[6,6],[954,494]],{type:"FeatureCollection",features:C});
   const path=d3.geoPath(proj);
   C.forEach(f=>{const raw=f.properties.name;const p={key:"c-"+(f.id?f.id:slug(raw)),name:NAMES[raw]||raw,kind:"c",terr:TERR.has(raw),f};if(raw==="United States of America"){usKey=p.key;p.us=true}places.push(p)});
   S.forEach(f=>places.push({key:"s-"+f.id,name:f.properties.name,kind:"s",dc:f.id==="11",f}));
+  let RN=null;try{RN=new Intl.DisplayNames(["en"],{type:"region"})}catch(e){}
+  CT.forEach(([id,name,cc,adm,lon,lat,pop,cap])=>{const where=cc==="US"?adm:((RN&&RN.of(cc))||cc);places.push({key:"ct-"+id,name:String(name),where:String(where),full:name+", "+where,kind:"ct",pop:+pop,cap:!!cap,xy:proj([+lon,+lat])})});
   places.forEach(p=>byKey.set(p.key,p));
   const cs=places.filter(p=>p.kind==="c"),ss=places.filter(p=>p.kind==="s");
   g.selectAll("path.c").data(cs).join("path").attr("class",p=>"c"+(p.us?" us":"")).attr("d",p=>path(p.f)).each(function(p){p.el=[this]});
   g.selectAll("path.s").data(ss).join("path").attr("class","s").attr("d",p=>path(p.f)).each(function(p){p.el=[this]});
   const tiny=cs.filter(p=>path.area(p.f)<4);
   g.selectAll("circle.dot").data(tiny).join("circle").attr("class","dot").attr("r",3.2).attr("cx",p=>path.centroid(p.f)[0]).attr("cy",p=>path.centroid(p.f)[1]).each(function(p){p.el.push(this)});
-  g.selectAll(".c:not(.us),.s,.dot").on("click",(e,p)=>{e.stopPropagation();toggle(p.key)})
-   .on("pointerenter",(e,p)=>{$("label").textContent=p.name;$("label").classList.add("on")})
+  const cg=g.append("g").attr("id","cities").classed("hide",(()=>{try{return localStorage.getItem("travel-log-cities")==="off"}catch(e){return false}})());
+  const cts=places.filter(p=>p.kind==="ct").sort((a,b)=>a.pop-b.pop);
+  cg.selectAll("g.city").data(cts).join("g").attr("class","city").attr("transform",p=>`translate(${p.xy[0]},${p.xy[1]})`).each(function(p){p.el=[this];d3.select(this).append("circle").attr("class","ht");d3.select(this).append("circle").attr("class","pt")});
+  $("jCity").setAttribute("aria-pressed",!cg.classed("hide"));
+  $("jCity").onclick=()=>{const off=!cg.classed("hide");cg.classed("hide",off);$("jCity").setAttribute("aria-pressed",!off);try{localStorage.setItem("travel-log-cities",off?"off":"on")}catch(e){}};
+  g.selectAll(".c:not(.us),.s,.dot,.city").on("click",(e,p)=>{e.stopPropagation();toggle(p.key)})
+   .on("pointerenter",(e,p)=>{$("label").textContent=p.full||p.name;$("label").classList.add("on")})
    .on("pointerleave",()=>$("label").classList.remove("on"));
-  const zoom=d3.zoom().scaleExtent([1,60]).translateExtent([[0,0],[960,500]]).on("zoom",e=>{g.attr("transform",e.transform);k0=e.transform.k;g.selectAll(".dot").attr("r",3.2/Math.sqrt(k0))});
+  const zoom=d3.zoom().scaleExtent([1,60]).translateExtent([[0,0],[960,500]]).on("zoom",e=>{g.attr("transform",e.transform);k0=e.transform.k;g.selectAll(".dot").attr("r",3.2/Math.sqrt(k0));sizeCities()});
+  sizeCities();
   svg.call(zoom).on("dblclick.zoom",null);
   $("zin").onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,2);
   $("zout").onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,.5);
@@ -146,23 +162,34 @@ function paint(){
   const isOn=p=>p.us?usOn():visited.has(p.key);
   const nc=cs.filter(isOn).length,nt=ts.filter(isOn).length,ns=places.filter(p=>p.kind==="s"&&!p.dc&&visited.has(p.key)).length;
   $("nC").textContent=nc;$("tC").textContent=`of ${cs.length} countries`+(nt?` · ${nt} territor${nt>1?"ies":"y"}`:"");
+  const ctAll=places.filter(p=>p.kind==="ct"),nt2=ctAll.filter(p=>visited.has(p.key)).length;
+  $("nT").textContent=nt2;$("tT").textContent=`of ${ctAll.length} major cities`;$("bT").style.width=(ctAll.length?nt2/ctAll.length*100:0)+"%";
+  if(places.length)sizeCities(true);
   $("nS").textContent=ns;$("bC").style.width=(nc/cs.length*100)+"%";$("bS").style.width=(ns/50*100)+"%";
   for(const b of $("list").querySelectorAll("button")){const p=byKey.get(b.dataset.k);b.setAttribute("aria-pressed",isOn(p))}
 }
 
+let lod=-1;
+function sizeCities(force){
+  const lv=k0<2.5?0:k0<6?1:2;
+  d3.selectAll(".city .pt").attr("r",3.2/Math.pow(k0,.75));d3.selectAll(".city .ht").attr("r",11/k0);
+  if(lv===lod&&!force)return;lod=lv;
+  d3.selectAll(".city").classed("off",p=>!visited.has(p.key)&&!(lv===2||(lv===1&&(p.pop>=1500000||p.cap))||p.pop>=5000000));
+}
 function renderList(){
   const q=$("q").value.trim().toLowerCase(),only=$("only").checked;
   const isOn=p=>p.us?usOn():visited.has(p.key);
-  const rows=places.filter(p=>p.kind===tab&&(!q||p.name.toLowerCase().includes(q))&&(!only||isOn(p))).sort((a,b)=>a.name.localeCompare(b.name));
+  const rows=places.filter(p=>p.kind===tab&&(!q||(p.full||p.name).toLowerCase().includes(q))&&(!only||isOn(p))).sort((a,b)=>a.name.localeCompare(b.name));
   const ul=$("list");ul.textContent="";
   if(!rows.length){const li=document.createElement("li");li.className="empty";li.textContent=only?"Nothing marked visited here yet.":"No matches.";ul.append(li);return}
   for(const p of rows){const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.dataset.k=p.key;b.setAttribute("aria-pressed",isOn(p));
     const i=document.createElement("i"),s=document.createElement("span");s.textContent=p.name;b.append(i,s);
+    if(p.where){const sm=document.createElement("small");sm.textContent=p.where;b.append(sm)}
     if(p.terr||p.dc){const sm=document.createElement("small");sm.textContent=p.dc?"district":"territory";b.append(sm)}
     b.onclick=()=>toggle(p.key);li.append(b);ul.append(li)}
 }
 $("q").oninput=renderList;$("only").onchange=renderList;
-for(const [id,t,ph] of [["tabC","c","Search countries"],["tabS","s","Search US states"]])$(id).onclick=()=>{tab=t;$("tabC").setAttribute("aria-selected",t==="c");$("tabS").setAttribute("aria-selected",t==="s");$("q").placeholder=ph;renderList()};
+for(const [id,t,ph] of [["tabC","c","Search countries"],["tabS","s","Search US states"],["tabT","ct","Search cities"]])$(id).onclick=()=>{tab=t;$("tabC").setAttribute("aria-selected",t==="c");$("tabS").setAttribute("aria-selected",t==="s");$("tabT").setAttribute("aria-selected",t==="ct");$("q").placeholder=ph;renderList()};
 
 const KEY="travel-log-visited";
 try{for(const k of JSON.parse(localStorage.getItem(KEY)||"[]"))visited.add(k);ready=true;status("Saved in this browser","ok")}catch(e){ready=true;status("This browser can't save, so visits last until you close the page.","bad")}
@@ -171,7 +198,7 @@ function toggle(key,isUndo){
   const p=byKey.get(key);if(!p)return;
   if(p.us&&!visited.has(key)&&usOn()){toast("United States is already counted from your states.");return}
   const on=!visited.has(key);on?visited.add(key):visited.delete(key);paint();save();
-  if(!isUndo)toast((on?"Visited: ":"Cleared: ")+p.name,key);
+  if(!isUndo)toast((on?"Visited: ":"Cleared: ")+(p.full||p.name),key);
 }
 addEventListener("storage",e=>{if(e.key!==KEY)return;visited.clear();try{for(const k of JSON.parse(e.newValue||"[]"))visited.add(k)}catch(_){}if(places.length){paint();if($("only").checked)renderList()}});
 }
